@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SHG phase matching on the index ellipsoid</title>
+<meta name="description" content="Interactive visualization of critical phase matching for second-harmonic generation on the refractive index ellipsoid.">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#e9eef2; --panel:#fff; --ink:#14213d; --mute:#52607a; --line:#c4ced9; --soft:#f3f6f9;
+  --ok:#157347; --bad:#a3301c;
+  --sans:"Avenir Next",Avenir,"Segoe UI","Noto Sans",system-ui,sans-serif;
+  --math:"STIX Two Text","Cambria Math",Cambria,Georgia,serif;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans)}
+.wrap{max-width:1280px;margin:0 auto;padding:24px 20px 56px}
+h1{font-size:clamp(1.5rem,3vw,2.1rem);line-height:1.15;font-weight:600;margin:0 0 6px;letter-spacing:-.01em}
+h2{font-size:1.1rem;font-weight:600;margin:0}
+p{margin:0 0 .8em;max-width:72ch}
+i,.m{font-family:var(--math);font-style:italic}
+.lead{color:var(--mute);margin-bottom:18px}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid #2b6fd6;outline-offset:2px}
+
+.controls{background:var(--ink);color:#fff;padding:16px 20px;display:grid;gap:14px 28px;
+  grid-template-columns:minmax(170px,auto) 1fr 1fr;align-items:end}
+.controls label,.controls .lab{display:block;font-size:.875rem;color:#cdd7e6;margin-bottom:5px}
+.controls select{width:100%;height:40px;background:#fff;color:var(--ink);border:0;padding:0 10px;border-radius:3px}
+.seg{display:inline-flex;border-radius:3px;overflow:hidden;border:1px solid var(--line)}
+.seg button{border:0;background:#fff;color:var(--ink);padding:5px 12px;cursor:pointer;min-height:34px}
+.waves .seg button{white-space:nowrap;padding:5px 9px}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed=true]{background:var(--c,var(--ink));color:#fff}
+.ang{display:grid;grid-template-columns:1fr 86px;gap:12px;align-items:center;height:40px}
+.ang input[type=range]{width:100%;accent-color:#7fb2ff;margin:0}
+.ang input[type=number]{width:100%;height:36px;border:0;border-radius:3px;background:#fff;color:var(--ink);padding:0 6px;text-align:right;font-variant-numeric:tabular-nums}
+
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;margin-top:16px}
+.p5{grid-column:span 5}.p7{grid-column:span 7}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:14px}.pair>div{min-width:0}.pair h3{font-size:.95rem;font-weight:600;margin:6px 0 0}
+.bw{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px 18px}
+.sliders{display:grid;grid-template-columns:1fr 1fr;gap:0 28px}
+[hidden]{display:none!important}
+.panel{background:var(--panel);padding:16px 18px;min-width:0}
+.head{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center;min-height:36px}
+canvas{display:block;width:100%;touch-action:pan-y}
+#c3d{height:430px;cursor:grab}#c3d:active{cursor:grabbing}
+#csec,#cpol{height:330px}
+#cbw,#cfund{height:250px}
+#caxis{height:116px}
+.cap{font-size:.9rem;color:var(--mute);margin:8px 0 0}
+.exag{display:flex;gap:10px;align-items:center;font-size:.9rem;margin-top:8px}
+.exag label{white-space:nowrap}.exag input{flex:1;min-width:60px;accent-color:var(--ink)}
+.exag output{min-width:3.4em;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+.verdict{display:flex;gap:10px 16px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 14px;margin-top:10px;min-height:78px;border-left:6px solid var(--bad);background:#fbf0ed}
+.verdict.ok{border-color:var(--ok);background:#e9f5ee}
+.verdict>div{flex:1 1 240px}
+.verdict strong{display:block;font-size:1.15rem;color:var(--bad)}
+.verdict.ok strong{color:var(--ok)}
+.verdict span{font-size:.95rem}
+
+.waves{width:100%;border-collapse:collapse;margin:10px 0 4px}
+.waves th{font-weight:400;font-size:.875rem;color:var(--mute);text-align:left;padding:4px 8px 4px 0;border-bottom:1px solid var(--line)}
+.waves td{padding:7px 8px 7px 0;border-bottom:1px solid var(--line);vertical-align:middle}
+.waves td:last-child,.waves th:last-child{white-space:nowrap;text-align:right;padding-right:0;font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--c);margin-right:8px;vertical-align:-2px}
+.eq{font-family:var(--math);font-size:1.12rem;margin:12px 0 4px;overflow-x:auto;white-space:nowrap}
+.nums{display:grid;grid-template-columns:repeat(3,auto);gap:4px 20px;margin:12px 0 0;font-variant-numeric:tabular-nums}
+.nums dt{font-size:.875rem;color:var(--mute);grid-row:1}
+.nums dd{margin:0;font-size:1.1rem;font-weight:600;grid-row:2}
+.go{background:var(--ink);color:#fff;border:0;border-radius:3px;padding:8px 16px;min-height:40px;cursor:pointer}
+.go:hover{background:#26396a}
+.go:disabled{background:#8d99ab;cursor:not-allowed}
+.text{margin-top:32px;display:grid;grid-template-columns:1fr 1fr;gap:28px 40px}
+.text h2{margin-bottom:8px}
+.text li{margin-bottom:.45em}
+.text ul,.text ol{padding-left:1.2em;margin:0 0 1em;max-width:72ch}
+a{color:#1c55b0}
+@media(max-width:900px){
+  .controls{grid-template-columns:1fr 1fr}
+  .controls .a{grid-column:1/-1}
+  .grid,.text{grid-template-columns:minmax(0,1fr)}.p5,.p7{grid-column:1/-1}
+  #c3d{height:360px}
+}
+@media(max-width:560px){.pair,.bw,.sliders{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:480px){.wrap{padding:16px 12px 40px}.panel{padding:14px 12px}.controls{padding:14px 12px}
+  .seg button{padding:5px 9px}.waves{font-size:.92rem}.nums{gap:4px 12px}.nums dd{font-size:1rem}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>SHG phase matching on the index ellipsoid</h1>
+  <p class="lead">Rotate the propagation direction <i>k</i> inside the crystal until the second harmonic sees the same refractive index as the fundamental.</p>
+</header>
+
+<section class="controls" aria-label="Settings">
+  <div><label for="crystal">Crystal</label><select id="crystal"></select></div>
+  <div class="a"><label for="th">Polar angle θ between <i>k</i> and the <i>z</i> axis, in degrees</label>
+    <div class="ang"><input type="range" id="th" min="0" max="90" step="0.1"><input type="number" id="thn" min="0" max="90" step="0.01" aria-label="Theta in degrees"></div></div>
+  <div class="a"><label for="ph">Azimuth φ from the <i>x</i> axis, in degrees</label>
+    <div class="ang"><input type="range" id="ph" min="0" max="90" step="0.1"><input type="number" id="phn" min="0" max="90" step="0.01" aria-label="Phi in degrees"></div></div>
+</section>
+
+<div class="grid">
+  <section class="panel p5">
+    <div class="head"><h2>Index ellipsoid</h2><div class="seg" id="show" aria-label="Wavelength of the ellipsoid shown"></div></div>
+    <canvas id="c3d" role="img" aria-label="Three-dimensional index ellipsoid with wave vector k, section plane and polarization directions"></canvas>
+    <div class="exag"><label for="ex">Anisotropy exaggerated</label><input type="range" id="ex" min="0" max="1" step="0.01" value="1"><output id="exo"></output></div>
+    <p class="cap">Drag to rotate. ×1 is to scale. Numerical values are never exaggerated.</p>
+  </section>
+
+  <section class="panel p7">
+    <div class="head"><h2>Do the indices match?</h2></div>
+    <div class="pair">
+      <div>
+        <h3>Section perpendicular to <i>k</i></h3>
+        <canvas id="csec" role="img" aria-label="Section ellipses for all wavelengths with the chosen polarizations and the target circle"></canvas>
+        <p class="cap">One fixed <i>k</i>, all polarizations. The second-harmonic arrow must end on the dashed circle <i>n</i><sub>target</sub>. Other crossings (grey) are not eigenmodes and do not count.</p>
+      </div>
+      <div>
+        <h3>Index surfaces in the plane of <i>k</i> and <i>z</i></h3>
+        <canvas id="cpol" role="img" aria-label="Second-harmonic index and target index as a function of propagation direction, with crossings marked"></canvas>
+        <p class="cap">All directions of <i>k</i>, fixed eigenpolarizations. The crossing (green) gives the phase-matching angle.</p>
+      </div>
+    </div>
+    <div class="verdict" id="verdict"><div aria-live="polite"><strong id="vt"></strong><span id="vs"></span></div><button class="go" id="go">Set phase matching</button></div>
+  </section>
+
+  <section class="panel p5">
+    <div class="head"><h2>Polarizations and indices</h2><span id="type"></span></div>
+    <table class="waves"><thead><tr><th>Wave</th><th>Polarization</th><th><i>n</i></th></tr></thead><tbody id="waves"></tbody></table>
+    <div class="eq"><i>n</i><sub>target</sub> = ½ (<i>n</i><sub>ω,1</sub> + <i>n</i><sub>ω,2</sub>)</div>
+    <canvas id="caxis" role="img" aria-label="Number line of the refractive indices"></canvas>
+    <dl class="nums"><dt>Δ<i>k</i></dt><dd id="dk"></dd><dt>π/|Δ<i>k</i>|</dt><dd id="lc"></dd><dt>sinc²(Δ<i>kL</i>/2)</dt><dd id="si"></dd></dl>
+  </section>
+
+  <section class="panel p7">
+    <div class="head"><h2>Spectrum and bandwidth of the second harmonic</h2></div>
+    <div class="bw">
+      <canvas id="cfund" role="img" aria-label="Spectrum of the fundamental"></canvas>
+      <canvas id="cbw" role="img" aria-label="Second-harmonic spectrum with its full width at half maximum"></canvas>
+    </div>
+    <div class="sliders">
+      <div class="exag"><label for="FW">Fundamental FWHM</label><input type="range" id="FW" min="1" max="40" step="1" value="10"><output id="FWo"></output></div>
+      <div class="exag"><label for="L">Crystal length <i>L</i></label><input type="range" id="L" min="0.1" max="5" step="0.1" value="0.5"><output id="Lo"></output></div>
+    </div>
+    <table class="waves"><tbody>
+      <tr><td><b>Second harmonic, FWHM</b></td><td><b id="bw1"></b></td></tr>
+      <tr><td>Limit for a very thin crystal</td><td id="bw2"></td></tr>
+      <tr><td>Crystal acceptance, FWHM of sinc²(Δ<i>kL</i>/2)</td><td id="bw3"></td></tr>
+      <tr><td>Peak relative to Δ<i>k</i> = 0</td><td id="bw4"></td></tr>
+    </tbody></table>
+    <p class="cap" id="bwtext"></p>
+  </section>
+</div>
+
+<section class="text">
+  <div>
+    <h2>How it works</h2>
+    <ol>
+      <li>The plane perpendicular to <i>k</i> cuts the index ellipsoid in an ellipse. Its two semi-axes are the only polarizations (directions of <b>D</b>) that propagate unchanged, and their lengths are the refractive indices.</li>
+      <li>Because of dispersion, 800 nm and 400 nm have different ellipsoids.</li>
+      <li>Phase matching (Δ<i>k</i> = 0) requires <i>n</i>(2ω) to equal the mean index of the two fundamental photons. With normal dispersion, the second harmonic must be polarized along the fast axis.</li>
+    </ol>
+  </div>
+  <div>
+    <h2>Assumptions</h2>
+    <ul>
+      <li>Collinear plane waves, no depletion, no spatial walk-off. Angles are inside the crystal.</li>
+      <li>“Phase matched” means sinc² ≥ 0.5 at 800 nm.</li>
+      <li>The input is a transform-limited Gaussian pulse at 800 nm.</li>
+      <li><i>d</i><sub>eff</sub>(θ, φ) is not calculated and can be zero even when phase matched.</li>
+    </ul>
+    <p><span id="ref"></span> Coefficients from <a href="https://refractiveindex.info">refractiveindex.info</a> (CC0).</p>
+  </div>
+</section>
+</div>
+
+<script>
+"use strict";
+/* ------------------------------------------------------------------
+   DATA: edit or extend here. Wavelengths in µm.
+   n2: n²(λ) along x, y, z. Uniaxial: x = y = o, z = e.
+   range: fundamental wavelengths searched for the acceptance bandwidth.
+   New crystals appear in the dropdown automatically.
+------------------------------------------------------------------- */
+const FUND = 0.800;   // fundamental wavelength
+
+const uni = (o,e)=>[o,o,e];
+const CRYSTALS = {
+  BBO:{ name:"BBO (β-BaB₂O₄)",
+    n2: uni(l=>{const q=l*l;return 1+0.90291*q/(q-0.003926)+0.83155*q/(q-0.018786)+0.76536*q/(q-60.01)},
+            l=>{const q=l*l;return 1+1.151075*q/(q-0.007142)+0.21803*q/(q-0.02259)+0.656*q/(q-263)}),
+    start:{th:20,ph:90}, range:[0.41,3.0],
+    ref:'Refractive indices of BBO: G. Tamošauskas et al., <a href="https://doi.org/10.1364/OME.8.001410">Opt. Mater. Express 8, 1410 (2018)</a>, valid for 0.188–5.2 µm.' },
+  KDP:{ name:"KDP (KH₂PO₄)",
+    n2: uni(l=>{const q=l*l;return 2.259276+13.00522*q/(q-400)+0.01008956/(q-0.0129426)},
+            l=>{const q=l*l;return 2.132668+3.2279924*q/(q-400)+0.008637494/(q-0.0122810)}),
+    start:{th:30,ph:45}, range:[0.43,1.52],
+    ref:'Refractive indices of KDP: F. Zernike, <a href="https://doi.org/10.1364/JOSA.54.001215">J. Opt. Soc. Am. 54, 1215 (1964)</a>, valid for 0.214–1.529 µm.' }
+};
+
+const RED="#c2183c", VIO="#5a35c8", INK="#14213d", MUTE="#52607a", LINE="#c4ced9";
+const WAVES=[{id:"a",sub:"ω,1",name:"Fundamental 1",l:FUND,c:RED},{id:"b",sub:"ω,2",name:"Fundamental 2",l:FUND,c:RED},{id:"p",sub:"2ω",name:"Second harmonic",l:FUND/2,c:VIO}];
+
+const S={cr:"BBO",th:20,ph:90,pol:{a:1,b:1,p:0},show:0,L:0.5,fw:10,ex:1,az:-0.62,el:0.36}; // pol: 0 fast, 1 slow
+const $=id=>document.getElementById(id), RAD=Math.PI/180;
+const fmt=(x,d)=>x.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d}).replace("-","−");
+const lam=l=>fmt(l*1000,0)+" nm";
+
+/* ---------------- Physics ---------------- */
+const etaOf=(cr,l)=>CRYSTALS[cr].n2.map(f=>1/f(l));      // impermeability η_j = 1/n_j²
+function basis(th,ph){ const t=th*RAD,p=ph*RAD,ct=Math.cos(t),st=Math.sin(t),cp=Math.cos(p),sp=Math.sin(p);
+  return {k:[st*cp,st*sp,ct],u:[ct*cp,ct*sp,-st],v:[-sp,cp,0]}; }
+/* Eigenmodes of the η tensor projected onto the plane perpendicular to k.
+   Returns [fast, slow] with n and angle psi (0 = θ direction, 90° = φ direction) */
+function modes(eta,th,ph){ const {u,v}=basis(th,ph); let a=0,b=0,c=0;
+  for(let j=0;j<3;j++){a+=eta[j]*u[j]*u[j];b+=eta[j]*v[j]*v[j];c+=eta[j]*u[j]*v[j];}
+  if(Math.abs(c)<1e-12)c=0;
+  const m=(a+b)/2,d=Math.hypot((a-b)/2,c), psi=0.5*Math.atan2(2*c,a-b); // psi: axis with largest η, i.e. smallest n
+  return [{n:1/Math.sqrt(m+d),psi},{n:1/Math.sqrt(m-d),psi:psi+Math.PI/2}]; }
+function solve(th,ph){ const W=WAVES.map(w=>{const e=etaOf(S.cr,w.l),m=modes(e,th,ph);return {...w,eta:e,m,n:m[S.pol[w.id]].n,psi:m[S.pol[w.id]].psi}});
+  const [a,b,p]=W, target=p.l*(a.n/a.l+b.n/b.l);
+  const dk=2*Math.PI*(p.n-target)/p.l*1000;           // 1/mm
+  const x=dk*S.L/2, si=Math.abs(x)<1e-9?1:(Math.sin(x)/x)**2;
+  return {W,target,ist:p.n,dk,si}; }
+/* All θ with n(2ω) = n(target) at the current φ */
+function roots(){ const f=x=>{const r=solve(x,S.ph);return r.ist-r.target}; const out=[];
+  let x0=0,f0=f(0); for(let i=1;i<=360;i++){const x1=i/4,f1=f(x1);
+    if(f0*f1<0){let a=x0,b=x1,fa=f0;for(let j=0;j<40;j++){const m=(a+b)/2,fm=f(m);if(fa*fm<=0)b=m;else{a=m;fa=fm}}out.push((a+b)/2)}
+    x0=x1;f0=f1;} return out; }
+
+/* Crystal acceptance: sinc² against the fundamental wavelength at fixed θ, φ, L */
+function dkAt(l){ const mf=modes(etaOf(S.cr,l),S.th,S.ph),m2=modes(etaOf(S.cr,l/2),S.th,S.ph);
+  return 4*Math.PI/l*(m2[S.pol.p].n-(mf[S.pol.a].n+mf[S.pol.b].n)/2)*1000; }
+const sincAt=l=>{const x=dkAt(l)*S.L/2;return Math.abs(x)<1e-9?1:(Math.sin(x)/x)**2};
+function bandwidth(){ const [lo,hi]=CRYSTALS[S.cr].range,ref=FUND,N=1300; let z=null,best=[Infinity,ref],l0=lo,d0=dkAt(lo);
+  for(let i=1;i<=N;i++){ const l=lo+(hi-lo)*i/N,d=dkAt(l); if(Math.abs(d)<best[0])best=[Math.abs(d),l];
+    if(d0*d<=0){let a=l0,b=l,fa=d0;for(let j=0;j<40;j++){const m=(a+b)/2,fm=dkAt(m);if(fa*fm<=0)b=m;else{a=m;fa=fm}} const m=(a+b)/2;if(z===null||Math.abs(m-ref)<Math.abs(z-ref))z=m;}
+    l0=l;d0=d; }
+  const c=z===null?best[1]:z,pk=sincAt(c); if(z===null&&pk<.5)return {c:null};
+  const edge=dir=>{ let st=2e-5,a=c; for(;;){let b=a+dir*st; if(b<lo||b>hi)return {l:dir<0?lo:hi,open:true};
+    if(sincAt(b)<pk/2){for(let j=0;j<40;j++){const m=(a+b)/2;sincAt(m)<pk/2?b=m:a=m}return {l:(a+b)/2,open:false};} a=b;st*=1.03;} };
+  const a=edge(-1),b=edge(1); return {c,pk,exact:z!==null,a:a.l,b:b.l,open:a.open||b.open}; }
+
+/* Second-harmonic spectrum of a transform-limited Gaussian pulse.
+   E2(Ω) ∝ Ω ∫ E(ω′) E(Ω−ω′) sinc(Δk L/2) exp(iΔk L/2) dω′ with Δk = k2(Ω) − ka(ω′) − kb(Ω−ω′).
+   Frequencies ν in THz, k in 1/mm. "ideal" is the same integral with Δk = 0. */
+const C=299.792458; // µm·THz
+function shSpectrum(){ const l0=FUND,nu0=C/l0,f=C*S.fw/1000/(l0*l0),sE=f/2.354820045*Math.SQRT2,N=360,h=7*sE/N,E=[],ka=[],kb=[];
+  const kk=(nu,pol)=>{const l=C/nu;return 2000*Math.PI*modes(etaOf(S.cr,l),S.th,S.ph)[pol].n/l};
+  for(let i=0;i<=N;i++){const d=-3.5*sE+i*h;E.push(Math.exp(-d*d/(2*sE*sE)));ka.push(kk(nu0+d,S.pol.a));kb.push(kk(nu0+d,S.pol.b));}
+  const out=[]; let mi=0; for(let m=Math.round(N*.3);m<=Math.round(N*1.7);m++){ const nu=2*nu0-7*sE+m*h,k2=kk(nu,S.pol.p); let re=0,im=0,id=0;
+    for(let i=Math.max(0,m-N);i<=Math.min(N,m);i++){const w=E[i]*E[m-i],x=(k2-ka[i]-kb[m-i])*S.L/2,sc=Math.abs(x)<1e-9?1:Math.sin(x)/x;re+=w*sc*Math.cos(x);im+=w*sc*Math.sin(x);id+=w;}
+    const l=C/nu,j=nu*nu/(l*l); out.push({l,nu,s:(re*re+im*im)*j,i:id*id*j}); mi=Math.max(mi,id*id*j); }
+  out.forEach(o=>{o.s/=mi;o.i/=mi}); out.reverse(); return out; } // ascending wavelength
+/* FWHM of the lobe that contains the maximum */
+function fwhm(D,key){ let m=0;D.forEach((o,i)=>{if(o[key]>D[m][key])m=i}); const pk=D[m][key],ed=dir=>{let i=m;while(D[i+dir]&&D[i+dir][key]>pk/2)i+=dir;const a=D[i],b=D[i+dir];return b?a.l+(b.l-a.l)*(a[key]-pk/2)/(a[key]-b[key]):a.l};
+  const a=ed(-1),b=ed(1);return {pk,l:D[m].l,a,b,nm:(b-a)*1000,thz:C/a-C/b}; }
+
+/* Exaggeration: η' = η0 + κ(η−η0). Affine in η, so the principal directions of the
+   section ellipse and the equality of two indices are preserved exactly. */
+function scaler(W){ const all=W.flatMap(w=>w.eta), e0=(Math.min(...all)+Math.max(...all))/2, dev=(Math.max(...all)-e0)/e0;
+  const kmax=Math.max(1,0.42/dev), kap=1+(kmax-1)*S.ex;
+  return {kap,r:eta=>1/Math.sqrt(1+kap*(eta/e0-1))}; }
+
+/* ---------------- Drawing ---------------- */
+function ctx(id){ const c=$(id),w=c.clientWidth,h=c.clientHeight,d=window.devicePixelRatio||1;
+  if(c.width!==Math.round(w*d)||c.height!==Math.round(h*d)){c.width=Math.round(w*d);c.height=Math.round(h*d);}
+  const g=c.getContext("2d");g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);g.lineCap="round";g.lineJoin="round";return {g,w,h}; }
+const SANS='"Avenir Next",Avenir,"Segoe UI","Noto Sans",system-ui,sans-serif', MATH='italic 17px "STIX Two Text",Cambria,Georgia,serif';
+function line(g,pts,col,lw,dash){g.beginPath();pts.forEach((p,i)=>i?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.strokeStyle=col;g.lineWidth=lw;g.setLineDash(dash||[]);g.stroke();g.setLineDash([]);}
+function arrow(g,a,b,col,lw){ const dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy); if(L<3)return; const x=dx/L,y=dy/L,s=Math.min(L,5+lw*2.3);
+  const e=[b[0]-x*s*.8,b[1]-y*s*.8]; line(g,[a,e],col,lw); g.beginPath();g.moveTo(b[0],b[1]);g.lineTo(b[0]-x*s-y*s*.45,b[1]-y*s+x*s*.45);g.lineTo(b[0]-x*s+y*s*.45,b[1]-y*s-x*s*.45);g.closePath();g.fillStyle=col;g.fill(); }
+function txt(g,s,x,y,col,font,al){g.font=font||"14px "+SANS;g.textAlign=al||"left";g.textBaseline="middle";g.lineWidth=4;g.strokeStyle="rgba(255,255,255,.9)";g.strokeText(s,x,y);g.fillStyle=col;g.fillText(s,x,y);}
+const alpha=(hex,a)=>{const n=parseInt(hex.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`};
+
+function draw3d(R){ const {g,w,h}=ctx("c3d"),sc=scaler(R.W),W=R.W[S.show],col=W.c;
+  const ax=W.eta.map(e=>sc.r(e)), z=Math.min(w/4.1,h/3.35), cx=w/2, cy=h*.58;
+  // camera: right-handed, z points up
+  const ca=Math.cos(S.az),sa=Math.sin(S.az),ce=Math.cos(S.el),se=Math.sin(S.el);
+  const V=[ce*ca,ce*sa,se],Rr=[-sa,ca,0],U=[-se*ca,-se*sa,ce],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const P=p=>[cx+z*dot(p,Rr),cy-z*dot(p,U)], mul=(p,s)=>p.map(x=>x*s);
+  const {k,u,v}=basis(S.th,S.ph), comb=(c,s,r)=>[0,1,2].map(j=>r*(c*u[j]+s*v[j]));
+  const front=p=>dot(p.map((x,j)=>x/ax[j]**2),V)>=0;
+  const split=(pts,c,lw,fr)=>{ for(let i=1;i<pts.length;i++){const m=pts[i].map((x,j)=>(x+pts[i-1][j])/2); if(front(m)===fr)line(g,[P(pts[i-1]),P(pts[i])],c,lw);} };
+  const E=(a,b)=>[ax[0]*Math.cos(a)*Math.cos(b),ax[1]*Math.cos(a)*Math.sin(b),ax[2]*Math.sin(a)], mesh=[];
+  for(let b=0;b<180;b+=30)mesh.push([b%90===0,Array.from({length:73},(_,i)=>E(i*5*RAD,b*RAD))]);
+  for(let a=-60;a<=60;a+=30)mesh.push([a===0,Array.from({length:73},(_,i)=>E(a*RAD,i*5*RAD))]);
+  // outline
+  const nv=V.map((x,j)=>x/ax[j]),nl=Math.hypot(...nv),nn=nv.map(x=>x/nl); let t1=Math.abs(nn[2])<.9?[-nn[1],nn[0],0]:[0,-nn[2],nn[1]];const tl=Math.hypot(...t1);t1=t1.map(x=>x/tl);
+  const t2=[nn[1]*t1[2]-nn[2]*t1[1],nn[2]*t1[0]-nn[0]*t1[2],nn[0]*t1[1]-nn[1]*t1[0]];
+  const sil=Array.from({length:91},(_,i)=>{const a=i*4*RAD;return P([0,1,2].map(j=>ax[j]*(Math.cos(a)*t1[j]+Math.sin(a)*t2[j])))});
+  g.beginPath();sil.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));const gr=g.createRadialGradient(cx-z*.4,cy-z*.5,z*.1,cx,cy,z*1.5);gr.addColorStop(0,alpha(col,.05));gr.addColorStop(1,alpha(col,.24));g.fillStyle=gr;g.fill();
+  mesh.forEach(([m,p])=>split(p,alpha(col,m?.28:.13),1,false));
+  // axes
+  [["x",[1,0,0]],["y",[0,1,0]],["z",[0,0,1]]].forEach(([n,e],j)=>{ line(g,[P([0,0,0]),P(mul(e,ax[j]))],alpha(MUTE,.45),1,[3,4]); arrow(g,P(mul(e,ax[j])),P(mul(e,1.62)),MUTE,1.3); const q=P(mul(e,1.76)); txt(g,n,q[0],q[1],INK,MATH,"center"); });
+  // section plane and section ellipse
+  const rad=c=>{let e=0;const d=comb(Math.cos(c),Math.sin(c),1);for(let j=0;j<3;j++)e+=d[j]*d[j]/ax[j]**2;return 1/Math.sqrt(e)};
+  const sec=Array.from({length:121},(_,i)=>{const c=i*3*RAD;return comb(Math.cos(c),Math.sin(c),rad(c))});
+  g.beginPath();sec.forEach((p,i)=>{const q=P(p);i?g.lineTo(...q):g.moveTo(...q)});g.fillStyle="rgba(20,33,61,.13)";g.fill();
+  split(sec,alpha(INK,.4),1.6,false);
+  // k, θ, φ
+  const same=R.W.filter(x=>x.l===W.l), act=new Set(same.map(x=>S.pol[x.id]));
+  const drawK=()=>{arrow(g,P([0,0,0]),P(mul(k,1.72)),INK,3);const q=P(mul(k,1.87));txt(g,"k",q[0],q[1],INK,'italic bold 19px Cambria,Georgia,serif',"center");};
+  const kBack=dot(k,V)<0; if(kBack)drawK();
+  W.m.forEach((m,i)=>{const r=rad(m.psi),a=comb(Math.cos(m.psi),Math.sin(m.psi),r),on=act.has(i); if(on){arrow(g,P([0,0,0]),P(a),col,3.6);arrow(g,P([0,0,0]),P(mul(a,-1)),col,3.6);}else line(g,[P(mul(a,-1)),P(a)],alpha(col,.7),1.3,[5,4]);});
+  mesh.forEach(([m,p])=>split(p,alpha(col,m?.62:.26),m?1.3:1,true));
+  split(sec,INK,2.4,true); line(g,sil,alpha(col,.8),1.4);
+  if(!kBack)drawK();
+  const arc=(f,a,lab)=>{ if(a<4)return; const pts=Array.from({length:25},(_,i)=>P(f(a*i/24*RAD)));line(g,pts,INK,1.4);const q=P(mul(f(a/2*RAD),1.17));txt(g,lab,q[0],q[1],INK,MATH,"center"); };
+  const p=S.ph*RAD; arc(t=>[.55*Math.sin(t)*Math.cos(p),.55*Math.sin(t)*Math.sin(p),.55*Math.cos(t)],S.th,"θ");
+  if(S.th>1){arc(t=>[.62*Math.cos(t),.62*Math.sin(t),0],S.ph,"φ"); line(g,[P([0,0,0]),P([k[0]*1.72,k[1]*1.72,0]),P(mul(k,1.72))],alpha(INK,.35),1,[2,4]);}
+  $("exo").textContent="×"+fmt(sc.kap,1);
+}
+
+function drawSec(R){ const {g,w,h}=ctx("csec"),sc=scaler(R.W),z=Math.min(w/3.3,h/2.95),cx=w/2,cy=h/2;
+  // looking against k: horizontal = φ direction, vertical = −θ direction (projection of z points up)
+  const Q=(psi,r)=>[cx+z*r*Math.sin(psi),cy+z*r*Math.cos(psi)];
+  line(g,[[cx-z*1.5,cy],[cx+z*1.5,cy]],LINE,1);line(g,[[cx,cy-z*1.42],[cx,cy+z*1.42]],LINE,1);
+  const seen=new Set();
+  R.W.forEach(W=>{ if(seen.has(W.l))return;seen.add(W.l); const [f,s]=W.m,rf=1/sc.r(1/f.n**2)**2,rs=1/sc.r(1/s.n**2)**2;
+    const pts=Array.from({length:121},(_,i)=>{const a=i*3*RAD,c=Math.cos(a-f.psi),q=Math.sin(a-f.psi);return Q(a,1/Math.sqrt(rf*c*c+rs*q*q))});
+    g.beginPath();pts.forEach((p,i)=>i?g.lineTo(...p):g.moveTo(...p));g.fillStyle=alpha(W.c,.06);g.fill();line(g,pts,W.c,1.8); });
+  const rt=sc.r(1/R.target**2); g.beginPath();g.arc(cx,cy,z*rt,0,7);g.strokeStyle=INK;g.lineWidth=2;g.setLineDash([7,6]);g.stroke();g.setLineDash([]);
+  // crossings of the second-harmonic ellipse with the target circle that are not eigenmodes
+  if(R.si<.5){ const [f,q]=R.W[2].m,rf=1/sc.r(1/f.n**2)**2,rs=1/sc.r(1/q.n**2)**2,c2=(1/rt**2-rs)/(rf-rs);
+    if(c2>0&&c2<1){const a=Math.acos(Math.sqrt(c2));[a,-a,Math.PI-a,Math.PI+a].forEach(t=>{const p=Q(f.psi+t,rt);g.beginPath();g.arc(p[0],p[1],5,0,7);g.fillStyle="#fff";g.fill();g.strokeStyle="#77839a";g.lineWidth=2.2;g.stroke()});} }
+  // offset parallel arrows slightly so all stay visible
+  const groups={}; R.W.forEach(W=>{const key=Math.round((((W.psi%Math.PI)+Math.PI)%Math.PI)/RAD/12)%15;(groups[key]=groups[key]||[]).push(W)});
+  Object.values(groups).forEach(G=>G.forEach((W,i)=>{ const r=sc.r(1/W.n**2),o=(i-(G.length-1)/2)*9; let a=W.psi; if(Math.cos(a)>1e-6)a+=Math.PI; if(Math.abs(Math.cos(a))<1e-6)a=Math.PI/2; const t=Q(a,r),b=Q(a+Math.PI,r),L=Math.hypot(t[0]-cx,t[1]-cy),nx=-(t[1]-cy)/L*o,ny=(t[0]-cx)/L*o;
+    arrow(g,[cx+nx,cy+ny],[t[0]+nx,t[1]+ny],W.c,3.4);arrow(g,[cx+nx,cy+ny],[b[0]+nx,b[1]+ny],W.c,3.4);
+    const q=W.id==="p"?b:t, dx=(q[0]-cx)/L,dy=(q[1]-cy)/L; W.lab=[q[0]+dx*20+nx*2.2,q[1]+dy*17+ny*2.2]; }));
+  R.W.forEach(W=>{sub(g,W.sub,W.lab[0],W.lab[1],W.c)});
+  const at=-0.8; txt(g,"n",cx+z*rt*Math.cos(at)+10,cy+z*rt*Math.sin(at)-10,INK,MATH); txt(g,"target",cx+z*rt*Math.cos(at)+20,cy+z*rt*Math.sin(at)-5,INK,"12px "+SANS);
+  g.beginPath();g.arc(cx,cy,6,0,7);g.fillStyle="#fff";g.fill();g.strokeStyle=INK;g.lineWidth=2;g.stroke();g.beginPath();g.arc(cx,cy,2,0,7);g.fillStyle=INK;g.fill();txt(g,"k",cx+14,cy+15,INK,MATH);
+}
+/* Index surfaces: polar plot of n against the direction of k in the k–z plane */
+function drawPol(R,rt){ const {g,w,h}=ctx("cpol"),sc=scaler(R.W),z=Math.min(w/3.1,h/3.1),cx=w/2,cy=h/2+4,p=R.W[2];
+  const Q=(a,r)=>[cx+z*r*Math.sin(a*RAD),cy-z*r*Math.cos(a*RAD)], I=[],O=[];
+  for(let a=0;a<=90;a++){const q=solve(a,S.ph);I.push(sc.r(1/q.ist**2));O.push(sc.r(1/q.target**2));}
+  const full=A=>Array.from({length:361},(_,a)=>{const m=a%180;return Q(a,A[m>90?180-m:m])});
+  arrow(g,[cx,cy+z*1.42],[cx,cy-z*1.42],"#8b96a8",1.2);txt(g,"z",cx-12,cy-z*1.42+4,INK,MATH,"center");
+  line(g,[[cx-z*1.45,cy],[cx+z*1.45,cy]],LINE,1);
+  g.beginPath();full(I).forEach((q,i)=>i?g.lineTo(...q):g.moveTo(...q));g.fillStyle=alpha(p.c,.06);g.fill();
+  line(g,full(O),INK,2,[7,6]);line(g,full(I),p.c,2.6);
+  rt.forEach(a=>{const q=solve(a,S.ph),rr=sc.r(1/q.ist**2);[a,180-a,180+a,360-a].forEach((b,i)=>{const c=Q(b,rr);if(!i)line(g,[[cx,cy],c],"#157347",1.6,[2,5]);g.beginPath();g.arc(c[0],c[1],i?5:8,0,7);g.strokeStyle="#157347";g.lineWidth=i?2:3;g.stroke();});});
+  arrow(g,[cx,cy],Q(S.th,1.4),INK,2.8);const e=Q(S.th,1.51);txt(g,"k",e[0],e[1],INK,'italic bold 18px Cambria,Georgia,serif',"center");
+  if(S.th>6){line(g,Array.from({length:20},(_,i)=>Q(S.th*i/19,.42)),INK,1.3);const q=Q(S.th/2,.54);txt(g,"θ",q[0],q[1],INK,MATH,"center");}
+  [[R.ist,p.c],[R.target,INK]].forEach(([n,c])=>{const q=Q(S.th,sc.r(1/n**2));g.beginPath();g.arc(q[0],q[1],4.5,0,7);g.fillStyle=c;g.fill();g.strokeStyle="#fff";g.lineWidth=1.3;g.stroke();});
+  if(rt.length){const a=rt[0],y=h-9;txt(g,"crossing at θ = "+fmt(a,1)+"°",w-4,y,"#157347","14px "+SANS,"right");}
+  txt(g,"n(2ω)",4,12,p.c,"14px "+SANS);txt(g,"n(target)",4,30,INK,"14px "+SANS);
+}
+
+function specAxes(id,a,b,title){ const {g,w,h}=ctx(id),m={l:36,r:12,t:28,b:46},X=l=>m.l+(w-m.l-m.r)*(l-a)/(b-a),Y=v=>h-m.b-(h-m.t-m.b)*v;
+  [0,.5,1].forEach(v=>{line(g,[[m.l,Y(v)],[w-m.r,Y(v)]],v?"#e3e9ef":INK,v?1:1.2);txt(g,fmt(v,1),m.l-7,Y(v),MUTE,"13px "+SANS,"right")});
+  const st=step((b-a)*1000,Math.max(3,Math.floor(w/85)));for(let t=Math.ceil(a*1000/st)*st;t<=b*1000;t+=st){const x=X(t/1000);line(g,[[x,h-m.b],[x,h-m.b+5]],INK,1);txt(g,fmt(t,st<1?1:0),x,h-m.b+17,MUTE,"13px "+SANS,"center");}
+  txt(g,title,(m.l+w-m.r)/2,h-10,MUTE,"13px "+SANS,"center");return {g,w,h,m,X,Y}; }
+function bar(p,F,y,label){ const {g,w,X,Y}=p,x1=X(F.a),x2=X(F.b);line(g,[[x1,Y(y)],[x2,Y(y)]],INK,2);[x1,x2].forEach(x=>line(g,[[x,Y(y)-5],[x,Y(y)+5]],INK,2));if(label)txt(g,label,x2+8,Y(y)-13,INK,"14px "+SANS); }
+function fillCurve(g,pts,y0,c){ g.beginPath();g.moveTo(pts[0][0],y0);pts.forEach(q=>g.lineTo(...q));g.lineTo(pts[pts.length-1][0],y0);g.closePath();g.fillStyle=alpha(c,.16);g.fill();line(g,pts,c,2.4); }
+const nmf=x=>fmt(x,x<10?2:1)+" nm";
+function showBW(){ const D=shSpectrum(),F=fwhm(D,"s"),I=fwhm(D,"i"),l0=FUND,B=bandwidth(),good=F.pk>=.01;
+  $("bw1").textContent=good?`${nmf(F.nm)} (${fmt(F.thz,1)} THz)`:"–";$("bw2").textContent=nmf(I.nm);
+  $("bw3").textContent=B.c===null?"–":(B.open?"> ":"")+nmf((B.b-B.a)*500);$("bw4").textContent=F.pk<.001?"< 0.001":fmt(F.pk,3);
+  $("L").value=S.L;$("Lo").textContent=fmt(S.L,1)+" mm";$("FW").value=S.fw;$("FWo").textContent=S.fw+" nm";
+  const tl=.4412712/(C*S.fw/1000/(l0*l0))*1000;
+  $("bwtext").textContent=`Input pulse: ${fmt(tl,0)} fs. `+(!good?"Practically no second harmonic at this angle."
+    :B.c!==null&&Math.abs(B.c-l0)*1000>.5*S.fw?`The crystal is matched for ${fmt(B.c*1000,1).replace(",","")} nm at this angle, so the spectrum is weak or distorted.`
+    :F.nm<.9*I.nm?"The crystal narrows the second-harmonic spectrum.":"The crystal converts the full pulse spectrum.");
+  // input spectrum: Gaussian in frequency
+  const f=C*S.fw/1000/(l0*l0),hw=S.fw/1000*1.9,G=l=>Math.exp(-4*Math.LN2*((C/l-C/l0)/f)**2),p1=specAxes("cfund",l0-hw,l0+hw,"Wavelength in nm"),n=200;
+  fillCurve(p1.g,Array.from({length:n+1},(_,i)=>{const l=l0-hw+2*hw*i/n;return [p1.X(l),p1.Y(G(l))]}),p1.Y(0),RED);
+  bar(p1,{a:C/(C/l0+f/2),b:C/(C/l0-f/2)},.5);txt(p1.g,"Fundamental, "+S.fw+" nm",p1.m.l,11,RED,"14px "+SANS);
+  const hh=I.nm/1000*1.75,p2=specAxes("cbw",l0/2-hh,l0/2+hh,"Wavelength in nm"),In=D.filter(o=>o.l>=l0/2-hh&&o.l<=l0/2+hh);
+  line(p2.g,Array.from({length:601},(_,i)=>{const l=l0/2-hh+2*hh*i/600;return [p2.X(l),p2.Y(sincAt(2*l))]}),"#8b96a8",1.6,[2,5]);
+  line(p2.g,In.map(o=>[p2.X(o.l),p2.Y(o.i)]),INK,1.5,[7,6]); fillCurve(p2.g,In.map(o=>[p2.X(o.l),p2.Y(o.s)]),p2.Y(0),VIO);
+  if(good&&F.pk>.04)bar(p2,F,F.pk/2,"FWHM "+nmf(F.nm));
+  const g=p2.g;let x=p2.m.l;[["Second harmonic",VIO],["thin crystal",INK],["sinc²",MUTE]].forEach(([t,c],i)=>{ if(i)line(g,[[x,11],[x+20,11]],i===2?"#8b96a8":INK,1.6,i===2?[2,5]:[7,4]);else{g.fillStyle=alpha(VIO,.5);g.fillRect(x,6,18,10)} txt(g,t,x+25,11,c,"13px "+SANS);x+=25+g.measureText(t).width+14; }); }
+function sub(g,s,x,y,c){ g.font="12px "+SANS; const wd=g.measureText(s).width; txt(g,"n",x-(wd+9)/2,y,c,MATH); txt(g,s,x-(wd+9)/2+10,y+5,c,"12px "+SANS); }
+
+function drawAxis(R){ const {g,w,h}=ctx("caxis"); const all=[...R.W.map(x=>x.n),R.target]; let lo=Math.min(...all),hi=Math.max(...all);const pad=Math.max((hi-lo)*.18,.004);lo-=pad;hi+=pad;
+  const X=n=>16+(w-32)*(n-lo)/(hi-lo),y=h-36; line(g,[[16,y],[w-16,y]],INK,1.4);
+  const st=step(hi-lo,Math.max(3,Math.floor(w/90)));for(let t=Math.ceil(lo/st)*st;t<hi;t+=st){line(g,[[X(t),y],[X(t),y+5]],INK,1);txt(g,fmt(t,st<.01?3:2),X(t),y+17,MUTE,"13px "+SANS,"center");}
+  const p=R.W[2]; g.fillStyle=alpha(R.si>=.5?"#157347":"#a3301c",.22);g.fillRect(Math.min(X(p.n),X(R.target)),y-9,Math.abs(X(p.n)-X(R.target)),9);
+  line(g,[[X(R.target),y-34],[X(R.target),y]],INK,2,[4,4]);
+  const used=[]; const put=(n,s,c)=>{const x=Math.min(w-30,Math.max(30,X(n)));let yy=y-28;while(used.some(q=>Math.abs(q[0]-x)<44&&Math.abs(q[1]-yy)<14))yy-=16;used.push([x,yy]);sub(g,s,x,yy,c)};
+  R.W.forEach((W,i)=>{ g.beginPath();g.arc(X(W.n),y,6,0,7);g.fillStyle=W.c;g.fill();g.strokeStyle="#fff";g.lineWidth=1.5;g.stroke(); });
+  const same=R.W[0].l===R.W[1].l&&Math.abs(R.W[0].n-R.W[1].n)<1e-9;
+  put(p.n,p.sub,p.c); put(R.target,"target",INK); if(Math.abs(R.W[0].n-R.target)>1e-9||!same){ put(R.W[0].n,same?"ω":R.W[0].sub,R.W[0].c); if(!same)put(R.W[1].n,R.W[1].sub,R.W[1].c); }
+}
+function step(r,n){const x=r/n,p=10**Math.floor(Math.log10(x));return [1,2,5,10].map(m=>m*p).find(s=>s>=x);}
+
+/* ---------------- User interface ---------------- */
+const polName=i=>i?"slow (o)":"fast (e)";
+function buildCrystals(){ $("crystal").innerHTML=Object.entries(CRYSTALS).map(([k,c])=>`<option value="${k}">${c.name}</option>`).join("");$("crystal").value=S.cr; }
+function buildWaves(){ const W=WAVES;
+  $("waves").innerHTML=W.map(w=>`<tr style="--c:${w.c}"><td><span class="sw"></span>${w.name}, ${lam(w.l)}</td><td><div class="seg" data-w="${w.id}" aria-label="Polarization of ${w.name}">${[1,0].map(i=>`<button data-p="${i}">${polName(i)}</button>`).join("")}</div></td><td id="n_${w.id}"></td></tr>`).join("");
+  const seen=[];$("show").innerHTML=W.map((w,i)=>seen.includes(w.l)?"":(seen.push(w.l),`<button data-i="${i}" style="--c:${w.c}">${lam(w.l)}</button>`)).join("");
+  $("ref").innerHTML=CRYSTALS[S.cr].ref;}
+let RT=[];
+function render(){ const R=solve(S.th,S.ph); RT=roots();
+  const press=(sel,f)=>document.querySelectorAll(sel).forEach(b=>b.setAttribute("aria-pressed",f(b)));
+  press("#show button",b=>+b.dataset.i===S.show);press("#waves button",b=>+b.dataset.p===S.pol[b.parentNode.dataset.w]);
+  for(const [r,n,k] of [["th","thn","th"],["ph","phn","ph"]]){$(r).value=S[k];if(typing!==n)$(n).value=S[k].toFixed(2);}
+  R.W.forEach(w=>$("n_"+w.id).textContent=fmt(w.n,4));
+  const {a,b,p}=S.pol; $("type").textContent=a===b?(p!==a?"Type I":"all polarized alike"):"Type II";
+  $("dk").textContent=fmt(Math.abs(R.dk)<.05?0:R.dk,Math.abs(R.dk)<100?1:0)+" mm⁻¹"; const lc=Math.PI/Math.abs(R.dk);$("lc").textContent=lc>100?"> 100 mm":lc<1?fmt(lc*1000,lc<.1?1:0)+" µm":fmt(lc,1)+" mm";$("si").textContent=fmt(R.si,3);
+  const ok=R.si>=.5,d=R.ist-R.target;$("verdict").classList.toggle("ok",ok);
+  $("vt").textContent=ok?"Phase matched":"Not phase matched";
+  $("vs").textContent=`n(2ω) = ${fmt(R.ist,4)}, required is ${fmt(R.target,4)}. `+(Math.abs(d)<5e-5?"The indices match.":`The index is ${fmt(Math.abs(d),4)} too ${d>0?"high":"low"}${ok?`, but close enough for a ${fmt(S.L,1)} mm crystal.`:"."}`);
+  if(!RT.length)$("vs").textContent+=p===1?" No angle works while the second harmonic is slow. Set it to fast.":" No angle works with these polarizations.";
+  $("go").disabled=!RT.length;
+  draw3d(R);drawSec(R);drawPol(R,RT);drawAxis(R);showBW();
+}
+let raf=0,typing="";const upd=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;render()})};
+function setCrystal(k){typing="";S.cr=k;Object.assign(S,CRYSTALS[k].start,{pol:{a:1,b:1,p:0},show:0});buildCrystals();buildWaves();upd();}
+const clamp=x=>Math.min(90,Math.max(0,x));
+$("crystal").onchange=e=>setCrystal(e.target.value);
+for(const [id,k] of [["th","th"],["ph","ph"],["thn","th"],["phn","ph"]]){$(id).oninput=e=>{typing=id;const x=parseFloat(e.target.value);if(isFinite(x)){S[k]=clamp(x);upd()}};$(id).onchange=()=>{typing="";upd()};}
+$("waves").onclick=e=>{const b=e.target.closest("button");if(b){S.pol[b.parentNode.dataset.w]=+b.dataset.p;upd()}};
+$("show").onclick=e=>{if(e.target.dataset.i){S.show=+e.target.dataset.i;upd()}};
+$("ex").oninput=e=>{S.ex=+e.target.value;upd()};$("L").oninput=e=>{S.L=+e.target.value;upd()};
+$("FW").oninput=e=>{S.fw=+e.target.value;upd()};
+$("go").onclick=()=>{if(RT.length){S.th=Math.round(RT.reduce((a,b)=>Math.abs(b-S.th)<Math.abs(a-S.th)?b:a)*100)/100;upd()}};
+function drag(el,f){let on=false,p;el.addEventListener("pointerdown",e=>{on=true;p=[e.clientX,e.clientY];el.setPointerCapture(e.pointerId);f(e,0,0)});el.addEventListener("pointermove",e=>{if(on){f(e,e.clientX-p[0],e.clientY-p[1]);p=[e.clientX,e.clientY]}});["pointerup","pointercancel"].forEach(t=>el.addEventListener(t,()=>on=false));}
+drag($("c3d"),(e,dx,dy)=>{S.az-=dx*.01;S.el=Math.max(-1.5,Math.min(1.5,S.el+dy*.01));upd()});
+window.addEventListener("resize",upd);
+buildCrystals();buildWaves();render();
+</script>
+</body>
+</html>
