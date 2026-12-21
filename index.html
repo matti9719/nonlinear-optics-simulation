@@ -67,6 +67,7 @@ canvas{display:block;width:100%;touch-action:pan-y}
 .waves td{padding:7px 8px 7px 0;border-bottom:1px solid var(--line);vertical-align:middle}
 .waves td:last-child,.waves th:last-child{white-space:nowrap;text-align:right;padding-right:0;font-variant-numeric:tabular-nums}
 .sw{display:inline-block;width:14px;height:14px;border-radius:50%;background:var(--c);margin-right:8px;vertical-align:-2px}
+.wn{white-space:nowrap}.wn small{display:block;margin-left:22px;font-size:.84rem;line-height:1.3;color:var(--mute)}
 .eq{font-family:var(--math);font-size:1.12rem;margin:12px 0 4px;overflow-x:auto;white-space:nowrap}
 .nums{display:grid;grid-template-columns:repeat(3,auto);gap:4px 20px;margin:12px 0 0;font-variant-numeric:tabular-nums}
 .nums dt{font-size:.875rem;color:var(--mute);grid-row:1}
@@ -87,7 +88,7 @@ a{color:#1c55b0}
 }
 @media(max-width:560px){.pair,.bw,.sliders{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:480px){.wrap{padding:16px 12px 40px}.panel{padding:14px 12px}.controls{padding:14px 12px}
-  .seg button{padding:5px 9px}.waves{font-size:.92rem}.nums{gap:4px 12px}.nums dd{font-size:1rem}}
+  .seg button{padding:5px 9px}.waves{font-size:.9rem}.waves .sw{width:10px;height:10px;margin-right:5px;vertical-align:0}.wn{white-space:normal}.wn small{margin-left:15px}.waves td,.waves th{padding-right:6px}.waves .seg button{padding:5px 5px;font-size:.8rem}.nums{gap:4px 12px}.nums dd{font-size:1rem}}
 </style>
 </head>
 <body>
@@ -162,9 +163,9 @@ a{color:#1c55b0}
   <div>
     <h2>How it works</h2>
     <ol>
-      <li>The plane perpendicular to <i>k</i> cuts the index ellipsoid in an ellipse. Its two semi-axes are the only polarizations (directions of <b>D</b>) that propagate unchanged, and their lengths are the refractive indices.</li>
+      <li>The plane perpendicular to <i>k</i> cuts the index ellipsoid in an ellipse. Its two semi-axes are the only polarizations (directions of <b>D</b>) that propagate unchanged, and their lengths are the refractive indices. The ordinary wave is polarized perpendicular to the <i>z</i> axis and always sees <i>n</i><sub>o</sub>. The index of the extraordinary wave depends on θ.</li>
       <li>Because of dispersion, 800 nm and 400 nm have different ellipsoids.</li>
-      <li>Phase matching (Δ<i>k</i> = 0) requires <i>n</i>(2ω) to equal the mean index of the two fundamental photons. With normal dispersion, the second harmonic must be polarized along the fast axis.</li>
+      <li>Phase matching (Δ<i>k</i> = 0) requires <i>n</i>(2ω) to equal the mean index of the two fundamental photons. Since 400 nm has the higher index for the same polarization, the second harmonic must take the lower-index one. In BBO and KDP this is the extraordinary wave (<i>n</i><sub>e</sub> &lt; <i>n</i><sub>o</sub>).</li>
     </ol>
   </div>
   <div>
@@ -395,10 +396,12 @@ function drawAxis(R){ const {g,w,h}=ctx("caxis"); const all=[...R.W.map(x=>x.n),
 function step(r,n){const x=r/n,p=10**Math.floor(Math.log10(x));return [1,2,5,10].map(m=>m*p).find(s=>s>=x);}
 
 /* ---------------- User interface ---------------- */
-const polName=i=>i?"slow (o)":"fast (e)";
+/* Mode 0 is fast, 1 is slow. Negative uniaxial (n_e < n_o, e.g. BBO, KDP): fast = extraordinary. Positive: reversed. */
+const isE=i=>{const n=CRYSTALS[S.cr].n2;return (n[2](FUND)<n[0](FUND))===(i===0)};
+const polName=i=>isE(i)?"extraordinary":"ordinary", polChar=i=>isE(i)?"e":"o";
 function buildCrystals(){ $("crystal").innerHTML=Object.entries(CRYSTALS).map(([k,c])=>`<option value="${k}">${c.name}</option>`).join("");$("crystal").value=S.cr; }
 function buildWaves(){ const W=WAVES;
-  $("waves").innerHTML=W.map(w=>`<tr style="--c:${w.c}"><td><span class="sw"></span>${w.name}, ${lam(w.l)}</td><td><div class="seg" data-w="${w.id}" aria-label="Polarization of ${w.name}">${[1,0].map(i=>`<button data-p="${i}">${polName(i)}</button>`).join("")}</div></td><td id="n_${w.id}"></td></tr>`).join("");
+  $("waves").innerHTML=W.map(w=>`<tr style="--c:${w.c}"><td class="wn"><span class="sw"></span>${w.name}<small>${lam(w.l)}</small></td><td><div class="seg" data-w="${w.id}" aria-label="Polarization of ${w.name}">${[1,0].map(i=>`<button data-p="${i}">${polName(i)}</button>`).join("")}</div></td><td id="n_${w.id}"></td></tr>`).join("");
   const seen=[];$("show").innerHTML=W.map((w,i)=>seen.includes(w.l)?"":(seen.push(w.l),`<button data-i="${i}" style="--c:${w.c}">${lam(w.l)}</button>`)).join("");
   $("ref").innerHTML=CRYSTALS[S.cr].ref;}
 let RT=[];
@@ -407,12 +410,12 @@ function render(){ const R=solve(S.th,S.ph); RT=roots();
   press("#show button",b=>+b.dataset.i===S.show);press("#waves button",b=>+b.dataset.p===S.pol[b.parentNode.dataset.w]);
   for(const [r,n,k] of [["th","thn","th"],["ph","phn","ph"]]){$(r).value=S[k];if(typing!==n)$(n).value=S[k].toFixed(2);}
   R.W.forEach(w=>$("n_"+w.id).textContent=fmt(w.n,4));
-  const {a,b,p}=S.pol; $("type").textContent=a===b?(p!==a?"Type I":"all polarized alike"):"Type II";
+  const {a,b,p}=S.pol; $("type").textContent=(a===b?(p!==a?"Type I":"All polarized alike"):"Type II")+` (${polChar(a)} + ${polChar(b)} → ${polChar(p)})`;
   $("dk").textContent=fmt(Math.abs(R.dk)<.05?0:R.dk,Math.abs(R.dk)<100?1:0)+" mm⁻¹"; const lc=Math.PI/Math.abs(R.dk);$("lc").textContent=lc>100?"> 100 mm":lc<1?fmt(lc*1000,lc<.1?1:0)+" µm":fmt(lc,1)+" mm";$("si").textContent=fmt(R.si,3);
   const ok=R.si>=.5,d=R.ist-R.target;$("verdict").classList.toggle("ok",ok);
   $("vt").textContent=ok?"Phase matched":"Not phase matched";
   $("vs").textContent=`n(2ω) = ${fmt(R.ist,4)}, required is ${fmt(R.target,4)}. `+(Math.abs(d)<5e-5?"The indices match.":`The index is ${fmt(Math.abs(d),4)} too ${d>0?"high":"low"}${ok?`, but close enough for a ${fmt(S.L,1)} mm crystal.`:"."}`);
-  if(!RT.length)$("vs").textContent+=p===1?" No angle works while the second harmonic is slow. Set it to fast.":" No angle works with these polarizations.";
+  if(!RT.length)$("vs").textContent+=p===1?` No angle works while the second harmonic is ${polName(1)}. Set it to ${polName(0)}.`:" No angle works with these polarizations.";
   $("go").disabled=!RT.length;
   draw3d(R);drawSec(R);drawPol(R,RT);drawAxis(R);showBW();
 }
